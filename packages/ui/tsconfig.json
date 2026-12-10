@@ -1,0 +1,10 @@
+{
+  "extends": "@annie/typescript-config/react-library.json",
+  "compilerOptions": {
+    "paths": {
+      "@annie/ui/*": ["./src/*"]
+    }
+  },
+  "include": ["."],
+  "exclude": ["node_modules", "dist"]
+}

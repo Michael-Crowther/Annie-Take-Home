@@ -1,0 +1,3 @@
+{
+  "extends": "@annie/typescript-config/base.json"
+}
