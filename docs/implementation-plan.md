@@ -1,8 +1,8 @@
 # Court Scheduler — Implementation Plan
 
-Status: Phases 0–6 are done. Adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. The schema is in `apps/api/src/db`, migrated on local databases `court_scheduler` and `court_scheduler_test`. Configuration sync loaded both clubs. Guest sessions are `POST /api/session` and `GET /api/session`. Member resolution reuses one phone-and-name match, creates when the phone is absent, and stops when the directory is ambiguous or stale. `GET /api/configuration` and `GET /api/availability` return one Denver date list for a sport. One club failing stays in `incomplete`. Both failing returns 503. Phase 7 is next.
+Status: Phases 0–7 are done. Adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. The schema is in `apps/api/src/db`, migrated on local databases `court_scheduler` and `court_scheduler_test`. Configuration sync loaded both clubs. Guest sessions are `POST /api/session` and `GET /api/session`. Member resolution reuses one phone-and-name match, creates when the phone is absent, and stops when the directory is ambiguous or stale. `GET /api/configuration` and `GET /api/availability` return one Denver date list for a sport. `POST /api/bookings` requires a session, commits the booking before calling a club, chooses the least-loaded court, retries only a documented slot conflict, and leaves a lost response as `unknown`. Phase 8 is next.
 
-The current Turborepo is the base: Next.js, Hono, TypeScript, Tailwind, and the shared UI package. The demo tRPC `hello` route is the only application behavior, and it should be replaced rather than extended.
+The current Turborepo is the base: Next.js, Hono, TypeScript, Tailwind, and the shared UI package.
 
 Both live OpenAPI documents were read on 10 Dec 2026:
 
@@ -15,7 +15,7 @@ Start with Phase 1 after the decisions below are approved. That phase needs no A
 
 ## Decisions to confirm
 
-1. **Hono routes plus a shared Zod package, instead of tRPC.** The shell already has tRPC, but the product contract is a small set of domain operations with cookie sessions and explicit error categories. A `packages/domain` package imported by both apps gives end-to-end types without making the transport part of the domain. The demo tRPC route can stay until Phase 6 so `pnpm dev` keeps working.
+1. **Hono routes plus a shared Zod package.** The product contract is a small set of domain operations with cookie sessions and explicit error categories. A `packages/domain` package imported by both apps gives end-to-end types without making the transport part of the domain.
 
 2. **Riverside's directory gets its own table.** `people` contains only people who book through this app. Syncing every Riverside member into `people` would invent an identity for strangers. A `club_members` cache is the search index. `external_memberships` records a verified link from one of our people to a club member id.
 
