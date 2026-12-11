@@ -333,6 +333,7 @@ export class RiversideAdapter {
       lastName: member.lastName,
       phone: member.phone,
       email: member.email,
+      updatedAt: member.updatedAt,
     };
   }
 

@@ -1,6 +1,6 @@
 # Court Scheduler — Implementation Plan
 
-Status: Phases 0–4 are done. Adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. The schema is in `apps/api/src/db`, migrated on local databases `court_scheduler` and `court_scheduler_test`. Configuration sync loaded both clubs (Northside 4 courts / 2 types, Riverside 3 courts / 3 types, including PB90) and a second sync did not duplicate rows. Guest sessions are `POST /api/session` and `GET /api/session`: the cookie stores a 32-byte token, the database stores its SHA-256, and expiry is a fixed 30 days. `GET /api/bookings` without a session returns 401. Phase 5 is next.
+Status: Phases 0–5 are done. Adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. The schema is in `apps/api/src/db`, migrated on local databases `court_scheduler` and `court_scheduler_test`. Configuration sync loaded both clubs. Guest sessions are `POST /api/session` and `GET /api/session`. Member resolution reuses one phone-and-name match, creates when the phone is absent, and stops when the directory is ambiguous or stale. Riverside's directory is cached in `club_members`. Phase 6 is next.
 
 The current Turborepo is the base: Next.js, Hono, TypeScript, Tailwind, and the shared UI package. The demo tRPC `hello` route is the only application behavior, and it should be replaced rather than extended.
 
@@ -274,7 +274,7 @@ interface ClubAdapter {
 - Before a Riverside create, refuse if the last successful sync is older than 15 minutes, run a sync, then search the local table.
 - A caller-supplied member id must include `clubId`. Load that member from the provider and link them only when the returned phone or, if the phone is empty, the full name matches the form. Use the id only when the selected club is that club.
 
-**Files.** `apps/api/src/services/members.ts`, `apps/api/src/services/riverside-sync.ts`, tests beside them.
+**Files.** `apps/api/src/services/members.ts`, `apps/api/src/services/riverside-sync.ts`, `apps/api/tests/members.test.ts`.
 
 **Decisions.** Riverside has no documented duplicate protection, so a stale directory blocks create instead of risking a second member. The 15-minute freshness window is a product choice and can be tightened after the probe.
 

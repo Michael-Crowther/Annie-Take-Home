@@ -7,9 +7,16 @@ import type { ClubConfiguration } from "@annie/domain";
 import type { ClubAdapter } from "../src/adapters/club-adapter";
 import { createDatabase } from "../src/db/client";
 import {
+  bookingAttempts,
+  bookings,
+  clubMembers,
   clubs,
   courtSports,
   courts,
+  externalMemberships,
+  idempotencyKeys,
+  memberSyncState,
+  people,
   reservationTypes,
 } from "../src/db/schema";
 import { syncClubConfiguration } from "../src/services/configuration-sync";
@@ -69,9 +76,16 @@ describe.skipIf(!connectionString)("configuration sync", () => {
   });
 
   beforeAll(async () => {
+    await db.delete(bookingAttempts);
+    await db.delete(idempotencyKeys);
+    await db.delete(bookings);
     await db.delete(courtSports);
     await db.delete(reservationTypes);
     await db.delete(courts);
+    await db.delete(externalMemberships);
+    await db.delete(clubMembers);
+    await db.delete(memberSyncState);
+    await db.delete(people);
     await db.delete(clubs);
   });
 

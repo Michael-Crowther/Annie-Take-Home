@@ -26,6 +26,8 @@ export type ExternalMember = {
   lastName: string;
   phone: string;
   email: string | null;
+  /** Provider `updatedAt`, when the directory payload includes one. */
+  updatedAt?: string | null;
 };
 
 export type CreateMemberInput = {
