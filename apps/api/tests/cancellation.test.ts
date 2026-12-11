@@ -169,7 +169,7 @@ describe.skipIf(!connectionString)("cancellation and booking history", () => {
 
   async function bodyOf(response: Response) {
     return response.json() as Promise<{
-      bookings?: Array<{ id: string; status: string; clubName: string; courtName: string }>;
+      bookings?: Array<{ id: string; status: string; clubName: string; courtName: string; activity: string | null }>;
       booking?: { id: string; status: string; clubName: string; courtName: string; sport: string; startsAt: string; endsAt: string };
       error?: { code: string; message: string };
     }>;
@@ -204,6 +204,26 @@ describe.skipIf(!connectionString)("cancellation and booking history", () => {
       courtName: "Tennis Court 1",
     });
     expect(body.bookings?.[1]?.status).toBe("unknown");
+  });
+
+  it("explains a northside conflict that was booked at riverside", async () => {
+    const bookingId = await insertBooking({
+      clubId: "riverside",
+      status: "confirmed",
+      externalBookingId: "bk_river_activity",
+    });
+    await db.insert(bookingAttempts).values({
+      bookingId,
+      clubId: "northside",
+      outcome: "slot_unavailable",
+    });
+    const { clubs: pairClubs } = pair();
+    const app = createServer(db, { bookingClubs: pairClubs });
+    const response = await app.request("/api/bookings", { headers: { cookie } });
+    const body = await bodyOf(response);
+    const booking = body.bookings?.find((item) => item.id === bookingId);
+
+    expect(booking?.activity).toBe("Northside was taken, so this was booked at Riverside.");
   });
 
   it("returns one owned booking and hides another session's id", async () => {

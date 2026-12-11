@@ -3,6 +3,7 @@ import "@annie/ui/globals.css";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "@annie/ui/components/sonner";
+import { Providers } from "@/components/providers";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Take Home",
-  description: "Next.js, TypeScript, and Hono monorepo",
+  title: "Court time",
+  description: "Book a tennis or pickleball court.",
 };
 
 export default function RootLayout({
@@ -29,8 +30,8 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} h-full bg-background text-foreground antialiased`}
       >
-        {children}
-        <Toaster position="top-center" />
+        <Providers>{children}</Providers>
+        <Toaster position="bottom-right" offset={24} />
       </body>
     </html>
   );

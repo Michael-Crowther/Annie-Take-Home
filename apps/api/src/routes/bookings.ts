@@ -68,7 +68,6 @@ export function registerBookingRoutes(
       startsAt: stringField(body.startsAt),
       endsAt: stringField(body.endsAt),
       externalMemberId: optionalString(body.externalMemberId),
-      memberClubId: optionalString(body.memberClubId),
     }, { now: options?.now?.() });
     return c.json(result.body, result.status as ContentfulStatusCode);
   });

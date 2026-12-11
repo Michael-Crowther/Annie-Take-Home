@@ -175,6 +175,47 @@ async function createMissingMember(
 }
 
 /**
+ * Asks every club whether it issued this id. A club that returns the member and
+ * agrees on the phone, or on the full name when the phone is empty, is an issuer.
+ * One issuer is enough. An id that exists only for someone else stays unresolved.
+ */
+export async function inferIssuingClubs(
+  clients: ClubMemberClient[],
+  identityInput: MemberIdentity,
+  externalMemberId: string,
+): Promise<
+  | { outcome: "verified"; clubIds: ClubId[] }
+  | { outcome: "not_found" }
+  | { outcome: "ambiguous" }
+  | { outcome: "unavailable" }
+> {
+  const identity = parseIdentity(identityInput);
+  const lookups = await Promise.all(
+    clients.map(async (client) => {
+      try {
+        return { clubId: client.clubId, member: await client.getMember(externalMemberId) };
+      } catch (error) {
+        return { clubId: client.clubId, error };
+      }
+    }),
+  );
+
+  const clubIds: ClubId[] = [];
+  let mismatches = 0;
+  for (const lookup of lookups) {
+    if ("error" in lookup) {
+      if (isProviderError(lookup.error) && lookup.error.code === "MEMBER_NOT_FOUND") continue;
+      return { outcome: "unavailable" };
+    }
+    if (suppliedMemberMatches(lookup.member, identity)) clubIds.push(lookup.clubId);
+    else mismatches += 1;
+  }
+  if (clubIds.length > 0) return { outcome: "verified", clubIds };
+  if (mismatches > 0) return { outcome: "ambiguous" };
+  return { outcome: "not_found" };
+}
+
+/**
  * A supplied id is used only for the club that issued it. Phone agreement links
  * it. An empty provider phone falls back to the full name. A disagreement stops
  * the resolve so we do not create a second member.
@@ -232,8 +273,17 @@ async function refreshRiversideDirectory(
     throw new Error("Riverside member directory is not available");
   }
   try {
-    await syncRiversideMembers(db, { listMembers: client.listMembers }, { now: () => now });
-  } catch {
+    await syncRiversideMembers(
+      db,
+      { listMembers: (input) => client.listMembers!(input) },
+      { now: () => now },
+    );
+  } catch (error) {
+    console.info(JSON.stringify({
+      clubId: "riverside",
+      outcome: "directory_refresh_failed",
+      error: error instanceof Error ? error.message : "directory refresh failed",
+    }));
     return false;
   }
   return true;

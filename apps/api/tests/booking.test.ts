@@ -178,7 +178,7 @@ describe.skipIf(!connectionString)("booking orchestration", () => {
     riversideAvailability?: () => AvailableSlot[];
     northsideCreate?: () => ExternalBooking | Promise<ExternalBooking>;
     riversideCreate?: () => ExternalBooking | Promise<ExternalBooking>;
-    getMember?: () => ExternalMember | Promise<ExternalMember>;
+    getMember?: (clubId: ClubId) => ExternalMember | Promise<ExternalMember>;
     onSearch?: (phone: string | undefined) => void;
   }) {
     const created: ClubId[] = [];
@@ -207,7 +207,7 @@ describe.skipIf(!connectionString)("booking orchestration", () => {
         };
       },
       async getMember() {
-        if (behavior?.getMember) return behavior.getMember();
+        if (behavior?.getMember) return behavior.getMember(clubId);
         return member(clubId, "mb_1");
       },
       async createMember() {
@@ -288,6 +288,69 @@ describe.skipIf(!connectionString)("booking orchestration", () => {
     const body = await payload(response);
     expect(body.booking.clubName).toBe("Northside Racquet Club");
     expect(body.booking.courtName).toBe("Tennis Court 1");
+  });
+
+  it("refuses a second court for a time this guest already holds", async () => {
+    await db.insert(bookings).values({
+      sessionId,
+      clubId: "riverside",
+      sport: "tennis",
+      startsAt: new Date(START),
+      endsAt: new Date(END),
+      status: "confirmed",
+    });
+    const { clubs: pair, created } = fakeClubs();
+    const response = await submit(pair, requestBody, "second-court");
+    const body = await payload(response);
+
+    expect(response.status).toBe(409);
+    expect(body.error).toEqual({
+      code: "ALREADY_BOOKED",
+      message: "You've already booked a court at this time!",
+    });
+    expect(created).toEqual([]);
+
+    await db.delete(bookings);
+    await db.insert(bookings).values({
+      sessionId,
+      clubId: "riverside",
+      sport: "tennis",
+      startsAt: new Date("2026-12-15T17:30:00Z"),
+      endsAt: new Date("2026-12-15T18:30:00Z"),
+      status: "unknown",
+    });
+    const overlap = await submit(pair, requestBody, "overlap");
+    expect(overlap.status).toBe(409);
+    expect((await payload(overlap)).error.code).toBe("ALREADY_BOOKED");
+  });
+
+  it("allows a cancelled booking and a time that only touches the boundary", async () => {
+    await db.insert(bookings).values({
+      sessionId,
+      clubId: "riverside",
+      sport: "tennis",
+      startsAt: new Date(START),
+      endsAt: new Date(END),
+      status: "cancelled",
+    });
+    const { clubs: pair, created } = fakeClubs();
+    const again = await submit(pair, requestBody, "after-cancel");
+    expect(again.status).toBe(201);
+    expect(created).toEqual(["northside"]);
+
+    await db.delete(idempotencyKeys);
+    await db.delete(bookingAttempts);
+    await db.delete(bookings);
+    await db.insert(bookings).values({
+      sessionId,
+      clubId: "northside",
+      sport: "tennis",
+      startsAt: new Date("2026-12-15T16:00:00Z"),
+      endsAt: new Date(START),
+      status: "confirmed",
+    });
+    const next = await submit(pair, requestBody, "boundary");
+    expect(next.status).toBe(201);
   });
 
   it("tries riverside after a northside slot conflict and keeps both attempts", async () => {
@@ -402,24 +465,39 @@ describe.skipIf(!connectionString)("booking orchestration", () => {
     expect(created).toEqual(["riverside"]);
   });
 
-  it("ignores a supplied member id from the club that was not selected", async () => {
+  it("checks both clubs for a member id and uses it only where that person is a member", async () => {
+    const lookups: ClubId[] = [];
     let searched = 0;
     const { clubs: pair } = fakeClubs({
       riversideAvailability: () => [],
       onSearch: () => {
         searched += 1;
       },
-      getMember: () => {
-        throw new Error("the other club's member id was loaded");
+      getMember: (clubId) => {
+        lookups.push(clubId);
+        if (clubId === "riverside") return member("riverside", "99");
+        throw new ProviderError("MEMBER_NOT_FOUND", "missing");
       },
     });
     const response = await submit(pair, {
       ...requestBody,
       externalMemberId: "99",
-      memberClubId: "riverside",
     });
     expect(response.status).toBe(201);
+    expect(lookups.sort()).toEqual(["northside", "riverside"]);
     expect(searched).toBeGreaterThan(0);
+  });
+
+  it("rejects a member id that neither club issued", async () => {
+    const { clubs: pair, created } = fakeClubs({
+      getMember: () => {
+        throw new ProviderError("MEMBER_NOT_FOUND", "missing");
+      },
+    });
+    const response = await submit(pair, { ...requestBody, externalMemberId: "missing" });
+    expect(response.status).toBe(422);
+    expect((await payload(response)).error.message).toBe("That member id was not found.");
+    expect(created).toEqual([]);
   });
 
   it("replays the same idempotency key and rejects a different body", async () => {

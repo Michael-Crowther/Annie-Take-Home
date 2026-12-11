@@ -1,6 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, inArray, lt } from "drizzle-orm";
 import {
   DENVER_TIMEZONE,
   normalizeUsPhone,
@@ -22,7 +22,7 @@ import {
   reservationTypes,
 } from "../db/schema";
 import { parseBookableDate } from "./availability";
-import { ensureClubMember, type ClubMemberClient } from "./members";
+import { ensureClubMember, inferIssuingClubs, type ClubMemberClient } from "./members";
 import { orderBookingOptions } from "./selection-policy";
 
 export type BookingClub = ClubMemberClient & {
@@ -40,7 +40,6 @@ export type BookCourtCommand = {
   startsAt: string;
   endsAt: string;
   externalMemberId?: string;
-  memberClubId?: string;
 };
 
 export type PublicBooking = {
@@ -51,6 +50,7 @@ export type PublicBooking = {
   sport: Sport;
   startsAt: string;
   endsAt: string;
+  activity: string | null;
 };
 
 export type BookingHttpResult = {
@@ -72,7 +72,7 @@ type NormalizedCommand = {
   endsAt: Temporal.Instant;
   durationMinutes: number;
   externalMemberId?: string;
-  memberClubId?: ClubId;
+  memberClubIds: ClubId[];
   requestHash: string;
 };
 
@@ -130,8 +130,10 @@ async function bookWithIdempotency(
     return replayBooking(db, existing.bookingId);
   }
 
-  return withLock(slotLockKey(command), () =>
-    bookSlot(db, clubsForBooking, command, writeConfirmation),
+  return withLock(`session:${command.sessionId}`, () =>
+    withLock(slotLockKey(command), () =>
+      bookSlot(db, clubsForBooking, command, writeConfirmation),
+    ),
   );
 }
 
@@ -141,6 +143,10 @@ async function bookSlot(
   command: NormalizedCommand,
   writeConfirmation?: ConfirmationWrite,
 ): Promise<BookingHttpResult> {
+  if (await sessionAlreadyBooked(db, command)) {
+    return failure(409, "ALREADY_BOOKED", "You've already booked a court at this time!");
+  }
+
   const correlationId = randomUUID();
   const date = denverDate(command.startsAt);
   const fetched = await Promise.all(
@@ -164,6 +170,24 @@ async function bookSlot(
   const [first] = ranked;
   if (!first) {
     return failure(409, "SLOT_UNAVAILABLE", "That time is no longer available.");
+  }
+
+  if (command.externalMemberId) {
+    const inferred = await inferIssuingClubs(
+      clubsForBooking,
+      { firstName: command.firstName, lastName: command.lastName, phone: command.phone },
+      command.externalMemberId,
+    );
+    if (inferred.outcome === "not_found") {
+      return failure(422, "MEMBER_NOT_FOUND", "That member id was not found.");
+    }
+    if (inferred.outcome === "ambiguous") {
+      return failure(422, "AMBIGUOUS_MEMBER", "More than one member matches. Check the name and phone number.");
+    }
+    if (inferred.outcome === "unavailable") {
+      return failure(503, "PROVIDER_UNAVAILABLE", "The club directory is unavailable.");
+    }
+    command.memberClubIds = inferred.clubIds;
   }
 
   const bookingId = await insertPending(db, command, first);
@@ -329,13 +353,6 @@ function normalizeCommand(
   if (!date.ok) return { ok: false, result: invalid(date.message) };
 
   const externalMemberId = command.externalMemberId?.trim() || undefined;
-  const memberClubId = command.memberClubId?.trim() || undefined;
-  if (externalMemberId && memberClubId !== "northside" && memberClubId !== "riverside") {
-    return { ok: false, result: invalid("A member id has to include the club that issued it.") };
-  }
-  if (!externalMemberId && memberClubId) {
-    return { ok: false, result: invalid("A member club requires a member id.") };
-  }
 
   const normalized: NormalizedCommand = {
     sessionId: command.sessionId,
@@ -348,7 +365,7 @@ function normalizeCommand(
     endsAt,
     durationMinutes,
     externalMemberId,
-    memberClubId: memberClubId === "northside" || memberClubId === "riverside" ? memberClubId : undefined,
+    memberClubIds: [],
     requestHash: "",
   };
   normalized.requestHash = hashCommand(normalized);
@@ -365,7 +382,6 @@ function hashCommand(command: NormalizedCommand): string {
       startsAt: utc(command.startsAt),
       endsAt: utc(command.endsAt),
       externalMemberId: command.externalMemberId ?? null,
-      memberClubId: command.memberClubId ?? null,
     }))
     .digest("hex");
 }
@@ -407,12 +423,13 @@ async function resolveMember(
   club: BookingClub,
   command: NormalizedCommand,
 ): Promise<{ ok: true; externalId: string; personId: string } | { ok: false; code: BookingError; message: string }> {
+  const issuedHere = command.memberClubIds.includes(club.clubId);
   const match = await ensureClubMember(db, club, {
     firstName: command.firstName,
     lastName: command.lastName,
     phone: command.phone,
-    externalMemberId: command.externalMemberId,
-    memberClubId: command.memberClubId,
+    externalMemberId: issuedHere ? command.externalMemberId : undefined,
+    memberClubId: issuedHere ? club.clubId : undefined,
   });
   if (match.outcome === "ambiguous") {
     return {
@@ -436,6 +453,22 @@ async function resolveMember(
     ));
   if (!link) return { ok: false, code: "UNKNOWN", message: "The member link was not saved." };
   return { ok: true, externalId: match.externalId, personId: link.personId };
+}
+
+const OCCUPIED_STATUSES = ["pending", "booking", "confirmed", "unknown", "cancelling"] as const;
+
+async function sessionAlreadyBooked(db: AppDatabase, command: NormalizedCommand): Promise<boolean> {
+  const [row] = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(and(
+      eq(bookings.sessionId, command.sessionId),
+      inArray(bookings.status, [...OCCUPIED_STATUSES]),
+      lt(bookings.startsAt, new Date(command.endsAt.epochMilliseconds)),
+      gt(bookings.endsAt, new Date(command.startsAt.epochMilliseconds)),
+    ))
+    .limit(1);
+  return row !== undefined;
 }
 
 async function confirmedLoad(
@@ -524,7 +557,32 @@ export async function publicBooking(db: AppDatabase, bookingId: string): Promise
     sport: booking.sport,
     startsAt: utc(Temporal.Instant.fromEpochMilliseconds(booking.startsAt.getTime())),
     endsAt: utc(Temporal.Instant.fromEpochMilliseconds(booking.endsAt.getTime())),
+    activity: await bookingActivity(db, booking.id, booking.clubId, booking.status),
   };
+}
+
+const CLUB_SHORT_NAME: Record<string, string> = {
+  northside: "Northside",
+  riverside: "Riverside",
+};
+
+/** A documented slot conflict at the other club, followed by a confirmed booking. */
+async function bookingActivity(
+  db: AppDatabase,
+  bookingId: string,
+  clubId: string,
+  status: string,
+): Promise<string | null> {
+  if (status !== "confirmed") return null;
+  const attempts = await db
+    .select({ clubId: bookingAttempts.clubId, outcome: bookingAttempts.outcome })
+    .from(bookingAttempts)
+    .where(eq(bookingAttempts.bookingId, bookingId));
+  const conflict = attempts.find((attempt) => attempt.outcome === "slot_unavailable" && attempt.clubId !== clubId);
+  const taken = conflict ? CLUB_SHORT_NAME[conflict.clubId] : undefined;
+  const booked = CLUB_SHORT_NAME[clubId];
+  if (!taken || !booked) return null;
+  return `${taken} was taken, so this was booked at ${booked}.`;
 }
 
 async function confirmBooking(

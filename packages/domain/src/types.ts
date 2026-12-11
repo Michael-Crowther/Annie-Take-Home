@@ -11,6 +11,7 @@ export type ClubId = z.infer<typeof clubIdSchema>;
 
 export const bookingErrorSchema = z.enum([
   "SLOT_UNAVAILABLE",
+  "ALREADY_BOOKED",
   "INVALID_REQUEST",
   "MEMBER_NOT_FOUND",
   "AMBIGUOUS_MEMBER",

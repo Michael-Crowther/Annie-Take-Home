@@ -22,6 +22,7 @@ import {
   DIRECTORY_FRESHNESS_MS,
   ensureClubMember,
   findClubMember,
+  inferIssuingClubs,
   type ClubMemberClient,
 } from "../src/services/members";
 import { DIRECTORY_PAGE_SIZE, syncRiversideMembers } from "../src/services/riverside-sync";
@@ -314,6 +315,53 @@ describe.skipIf(!connectionString)("member identity", () => {
     ).resolves.toEqual({ outcome: "verified", externalId: "mb_name" });
   });
 
+  it("infers which club issued a member id by checking both", async () => {
+    function client(clubId: ClubId, getMember: ClubMemberClient["getMember"]): ClubMemberClient {
+      return {
+        clubId,
+        getMember,
+        async createMember() {
+          throw new Error("not used");
+        },
+      };
+    }
+    const missing = (clubId: ClubId) =>
+      client(clubId, async () => {
+        throw new ProviderError("MEMBER_NOT_FOUND", "missing");
+      });
+
+    await expect(
+      inferIssuingClubs(
+        [missing("northside"), client("riverside", async () => member("riverside", "99"))],
+        ada,
+        "99",
+      ),
+    ).resolves.toEqual({ outcome: "verified", clubIds: ["riverside"] });
+
+    await expect(
+      inferIssuingClubs(
+        [
+          client("northside", async () => member("northside", "99")),
+          client("riverside", async () => member("riverside", "99")),
+        ],
+        ada,
+        "99",
+      ),
+    ).resolves.toEqual({ outcome: "verified", clubIds: ["northside", "riverside"] });
+
+    await expect(
+      inferIssuingClubs(
+        [client("northside", async () => member("northside", "99", "+19995550100")), missing("riverside")],
+        ada,
+        "99",
+      ),
+    ).resolves.toEqual({ outcome: "ambiguous" });
+
+    await expect(inferIssuingClubs([missing("northside"), missing("riverside")], ada, "99")).resolves.toEqual({
+      outcome: "not_found",
+    });
+  });
+
   it("rejects a supplied member id that does not name its club", async () => {
     const client: ClubMemberClient = {
       clubId: "northside",
@@ -436,6 +484,28 @@ describe.skipIf(!connectionString)("member identity", () => {
     const [row] = await db.select().from(clubMembers).where(eq(clubMembers.externalMemberId, "1"));
     expect(row?.firstName).toBe("Augusta");
     expect(row?.normalizedPhone).toBe(adaPhone);
+  });
+
+  it("keeps the Riverside adapter as the receiver while refreshing the directory", async () => {
+    class Directory implements ClubMemberClient {
+      clubId = "riverside" as const;
+      marker = "live";
+      async listMembers() {
+        if (this.marker !== "live") throw new Error("lost receiver");
+        return { members: [], page: 1, pageSize: DIRECTORY_PAGE_SIZE, hasMore: false };
+      }
+      async getMember() {
+        throw new Error("not used");
+      }
+      async createMember(input: { firstName: string; lastName: string; phone: string }) {
+        return { outcome: "created" as const, member: member("riverside", "45", input.phone) };
+      }
+    }
+
+    await expect(ensureClubMember(db, new Directory(), ada)).resolves.toEqual({
+      outcome: "created",
+      externalId: "45",
+    });
   });
 
   it("refreshes a stale Riverside directory, then creates when the phone is absent", async () => {
