@@ -1,6 +1,6 @@
 # Court Scheduler — Implementation Plan
 
-Status: Phases 0 and 1 are done. Phase 2 adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. Phase 3 is next.
+Status: Phases 0–3 are done. Adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. The schema is in `apps/api/src/db`, migrated on local databases `court_scheduler` and `court_scheduler_test`. Configuration sync loaded both clubs (Northside 4 courts / 2 types, Riverside 3 courts / 3 types, including PB90) and a second sync did not duplicate rows. Phase 4 is next.
 
 The current Turborepo is the base: Next.js, Hono, TypeScript, Tailwind, and the shared UI package. The demo tRPC `hello` route is the only application behavior, and it should be replaced rather than extended.
 
