@@ -1,6 +1,6 @@
 # Court Scheduler — Implementation Plan
 
-Status: Phase 1 is implemented in `packages/domain`. Phases 0 and 2 onward are still pending. Phase 0 waits on the API key.
+Status: Phases 0 and 1 are done. Phase 2 adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. Phase 3 is next.
 
 The current Turborepo is the base: Next.js, Hono, TypeScript, Tailwind, and the shared UI package. The demo tRPC `hello` route is the only application behavior, and it should be replaced rather than extended.
 

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   generateRiversideAvailability,
   type RiversideAvailabilityInput,
-} from "./riverside-availability";
-import { DENVER_TIMEZONE } from "./types";
+} from "../src/riverside-availability";
+import { DENVER_TIMEZONE } from "../src/types";
 
 const sharedCourts = [
   { externalId: "1", sports: ["tennis", "pickleball"] as const },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { groupSlots } from "./group-slots";
-import { mergeAvailability } from "./merge-availability";
-import type { AvailableSlot } from "./types";
+import { groupSlots } from "../src/group-slots";
+import { mergeAvailability } from "../src/merge-availability";
+import type { AvailableSlot } from "../src/types";
 
 function slot(
   overrides: Partial<AvailableSlot> & Pick<AvailableSlot, "startsAt" | "endsAt">,

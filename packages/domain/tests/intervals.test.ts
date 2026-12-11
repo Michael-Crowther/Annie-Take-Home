@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it } from "vitest";
-import { intervalsOverlap } from "./intervals";
+import { intervalsOverlap } from "../src/intervals";
 
 const at = (value: string) => Temporal.Instant.from(value);
 

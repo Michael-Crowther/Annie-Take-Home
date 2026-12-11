@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeUsPhone, usPhoneSchema } from "./phone";
+import { normalizeUsPhone, usPhoneSchema } from "../src/phone";
 
 describe("normalizeUsPhone", () => {
   it.each([
