@@ -1,33 +1,15 @@
-import { Hono } from "hono";
+import { existsSync } from "node:fs";
 import { serve } from "@hono/node-server";
-import { trpcServer } from "@hono/trpc-server";
-import { cors } from "hono/cors";
-import { appRouter } from "./trpc/router";
-import { createContext } from "./trpc/context";
+import { createServer } from "./app";
+import { databaseFromEnv } from "./db/client";
 
-const app = new Hono();
+if (existsSync(".env")) {
+  process.loadEnvFile(".env");
+}
+
+const { db } = databaseFromEnv();
+const app = createServer(db);
 const port = 8080;
-
-app.use(
-  "*",
-  cors({
-    origin: "http://localhost:3000",
-    allowHeaders: ["Content-Type", "Authorization"],
-    allowMethods: ["POST", "GET", "OPTIONS"],
-    exposeHeaders: ["Content-Length"],
-    maxAge: 600,
-  }),
-);
-
-app.get("/", (c) => c.text("Hono API running"));
-
-app.use(
-  "/trpc/*",
-  trpcServer({
-    router: appRouter,
-    createContext,
-  }),
-);
 
 serve({
   fetch: app.fetch,
