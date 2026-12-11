@@ -509,7 +509,7 @@ async function replayBooking(db: AppDatabase, bookingId: string | null): Promise
   };
 }
 
-async function publicBooking(db: AppDatabase, bookingId: string): Promise<PublicBooking | undefined> {
+export async function publicBooking(db: AppDatabase, bookingId: string): Promise<PublicBooking | undefined> {
   const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId));
   if (!booking || (booking.sport !== "tennis" && booking.sport !== "pickleball")) return undefined;
   const [club] = await db.select().from(clubs).where(eq(clubs.id, booking.clubId));
