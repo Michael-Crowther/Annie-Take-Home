@@ -1,6 +1,6 @@
 # Take-home monorepo
 
-Turborepo with Next.js, TypeScript, Hono, and tRPC.
+Turborepo with Next.js, TypeScript, and Hono.
 
 ## Usage
 
