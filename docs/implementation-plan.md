@@ -1,6 +1,6 @@
 # Court Scheduler — Implementation Plan
 
-Status: Phases 0–5 are done. Adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. The schema is in `apps/api/src/db`, migrated on local databases `court_scheduler` and `court_scheduler_test`. Configuration sync loaded both clubs. Guest sessions are `POST /api/session` and `GET /api/session`. Member resolution reuses one phone-and-name match, creates when the phone is absent, and stops when the directory is ambiguous or stale. Riverside's directory is cached in `club_members`. Phase 6 is next.
+Status: Phases 0–6 are done. Adapters live in `apps/api/src/adapters`. Riverside availability is calculated from the full-day schedule. A lost Riverside create still cannot be attributed. The schema is in `apps/api/src/db`, migrated on local databases `court_scheduler` and `court_scheduler_test`. Configuration sync loaded both clubs. Guest sessions are `POST /api/session` and `GET /api/session`. Member resolution reuses one phone-and-name match, creates when the phone is absent, and stops when the directory is ambiguous or stale. `GET /api/configuration` and `GET /api/availability` return one Denver date list for a sport. One club failing stays in `incomplete`. Both failing returns 503. Phase 7 is next.
 
 The current Turborepo is the base: Next.js, Hono, TypeScript, Tailwind, and the shared UI package. The demo tRPC `hello` route is the only application behavior, and it should be replaced rather than extended.
 
