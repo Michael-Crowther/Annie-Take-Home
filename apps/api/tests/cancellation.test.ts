@@ -20,6 +20,7 @@ const START = "2026-12-15T17:00:00Z";
 const END = "2026-12-15T18:00:00Z";
 const PAST_START = "2026-12-01T17:00:00Z";
 const PAST_END = "2026-12-01T18:00:00Z";
+const NOW = new Date("2026-12-10T18:00:00.000Z");
 
 type CancelBehavior = {
   cancel?: (externalId: string) => Promise<void> | void;
@@ -160,7 +161,7 @@ describe.skipIf(!connectionString)("cancellation and booking history", () => {
   }
 
   async function cancel(clubs: BookingClub[], bookingId: string, headers?: Record<string, string>) {
-    const app = createServer(db, { bookingClubs: clubs });
+    const app = createServer(db, { bookingClubs: clubs, now: () => NOW });
     return app.request(`/api/bookings/${bookingId}/cancel`, {
       method: "POST",
       headers: { cookie, ...headers },
@@ -350,6 +351,27 @@ describe.skipIf(!connectionString)("cancellation and booking history", () => {
     expect((await bodyOf(response)).booking?.status).toBe("cancelled");
     expect(cancelled).toEqual([]);
     expect(await storedStatus(bookingId)).toBe("cancelled");
+  });
+
+  it("does not cancel a time that has already passed", async () => {
+    const bookingId = await insertBooking({
+      status: "confirmed",
+      externalBookingId: "bk_done",
+      startsAt: PAST_START,
+      endsAt: PAST_END,
+    });
+    const { clubs: pairClubs, cancelled } = pair();
+    const response = await cancel(pairClubs, bookingId);
+    const body = await bodyOf(response);
+
+    expect(response.status).toBe(409);
+    expect(body.error).toEqual({
+      code: "INVALID_REQUEST",
+      message: "This time has already passed.",
+    });
+    expect(body.booking?.status).toBe("confirmed");
+    expect(cancelled).toEqual([]);
+    expect(await storedStatus(bookingId)).toBe("confirmed");
   });
 
   it("does not cancel a pending or in-flight booking", async () => {

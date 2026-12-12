@@ -1,6 +1,7 @@
 "use client";
 
 import type { AvailableSlot } from "@annie/domain";
+import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { ApiFailure, PublicBooking } from "@/lib/api";
@@ -204,9 +205,13 @@ export function BookingSheet({
             </Field>
           </div>
           {serverMessage ? (
-            <p className="mt-6 text-[15px] leading-relaxed text-destructive">
-              {serverMessage}
-            </p>
+            <div
+              role="alert"
+              className="mt-6 flex items-center gap-3 rounded-[12px] border border-destructive/40 bg-destructive/12 px-4 py-3"
+            >
+              <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+              <p className="text-[15px] leading-relaxed text-destructive">{serverMessage}</p>
+            </div>
           ) : null}
           <button
             type="submit"

@@ -42,7 +42,7 @@ export function registerBookingRoutes(
     const result = await cancelSessionBooking(db, cancellationClubs(clubs()), {
       sessionId: session.id,
       bookingId: c.req.param("id"),
-    });
+    }, { now: options?.now?.() });
     return c.json(result.body, result.status as ContentfulStatusCode);
   });
 

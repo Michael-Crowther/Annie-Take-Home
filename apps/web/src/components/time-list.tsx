@@ -20,7 +20,7 @@ export function TimeList({
 }) {
   const times = uniqueSlots(slots);
   return (
-    <div className="mt-8 min-h-0 flex-1 overflow-y-auto border-y border-border">
+    <div className="mt-8 min-h-0 flex-1 contain-paint overflow-y-auto border-y border-border">
       <ul className="divide-y divide-border">
         {times.map((slot) => (
           <li key={`${slot.startsAt}|${slot.endsAt}`}>

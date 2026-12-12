@@ -44,22 +44,27 @@ export function BookingHistory() {
     },
   });
 
+  const [filter, setFilter] = useState<BookingFilter>("upcoming");
   const rows = bookings.data?.bookings ?? [];
-  const upcoming = rows.filter((booking) => isUpcoming(booking.endsAt));
-  const past = rows.filter((booking) => !isUpcoming(booking.endsAt));
+  const visible = rows.filter((booking) => matchesFilter(booking, filter));
 
   return (
     <Shell title="My bookings" href="/" linkLabel="Book a court">
-      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {bookings.isLoading ? <p className="mt-8 text-[15px] text-muted-foreground">Loading bookings…</p> : null}
-        {bookings.isError ? (
-          <p className="mt-8 text-[15px] text-destructive">Bookings are unavailable.</p>
-        ) : null}
-        {bookings.data && rows.length === 0 ? (
-          <p className="mt-8 text-[1.35rem] font-medium tracking-[-0.03em]">You have no bookings yet.</p>
-        ) : null}
-        <BookingGroup title="Upcoming" bookings={upcoming} onCancel={setCancelId} />
-        <BookingGroup title="Past" bookings={past} onCancel={setCancelId} />
+      <main className="flex min-h-0 flex-1 flex-col">
+        <BookingFilters filter={filter} onChange={setFilter} />
+        <div className="mt-8 min-h-0 flex-1 contain-paint overflow-y-auto">
+          {bookings.isLoading ? <p className="text-[15px] text-muted-foreground">Loading bookings…</p> : null}
+          {bookings.isError ? (
+            <p className="text-[15px] text-destructive">Bookings are unavailable.</p>
+          ) : null}
+          {bookings.data && rows.length === 0 ? (
+            <p className="text-[1.35rem] font-medium tracking-[-0.03em]">You have no bookings yet.</p>
+          ) : null}
+          {bookings.data && rows.length > 0 && visible.length === 0 ? (
+            <p className="text-[1.35rem] font-medium tracking-[-0.03em]">{emptyCopy[filter]}</p>
+          ) : null}
+          {visible.length > 0 ? <BookingList bookings={visible} onCancel={setCancelId} /> : null}
+        </div>
       </main>
       {target ? (
         <div
@@ -110,27 +115,75 @@ export function BookingHistory() {
   );
 }
 
-function BookingGroup({
-  title,
+type BookingFilter = "upcoming" | "history" | "cancelled";
+
+const FILTERS: { id: BookingFilter; label: string }[] = [
+  { id: "upcoming", label: "Upcoming" },
+  { id: "history", label: "History" },
+  { id: "cancelled", label: "Cancelled" },
+];
+
+const emptyCopy: Record<BookingFilter, string> = {
+  upcoming: "Nothing coming up.",
+  history: "No past bookings.",
+  cancelled: "No cancelled bookings.",
+};
+
+function matchesFilter(booking: PublicBooking, filter: BookingFilter): boolean {
+  if (filter === "cancelled") return booking.status === "cancelled";
+  if (booking.status === "cancelled") return false;
+  const upcoming = isUpcoming(booking.endsAt);
+  return filter === "upcoming" ? upcoming : !upcoming;
+}
+
+function BookingFilters({
+  filter,
+  onChange,
+}: {
+  filter: BookingFilter;
+  onChange: (filter: BookingFilter) => void;
+}) {
+  return (
+    <div className="mt-8 grid shrink-0 grid-cols-3 overflow-hidden rounded-[10px] border border-border" role="group" aria-label="Booking filters">
+      {FILTERS.map((option) => {
+        const selected = option.id === filter;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(option.id)}
+            className={
+              selected
+                ? "h-12 cursor-pointer bg-selection text-[15px] font-medium text-selection-foreground"
+                : "h-12 cursor-pointer bg-transparent text-[15px] font-medium text-foreground"
+            }
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function BookingList({
   bookings,
   onCancel,
 }: {
-  title: string;
   bookings: PublicBooking[];
   onCancel: (id: string) => void;
 }) {
-  if (bookings.length === 0) return null;
   return (
     <section>
-      <h2 className="mt-8 text-[0.75rem] uppercase tracking-[0.08em] text-muted-foreground">{title}</h2>
-      <ul className="mt-2 divide-y divide-border border-y border-border">
+      <ul className="divide-y divide-border border-y border-border">
         {bookings.map((booking) => (
           <li key={booking.id} className="py-5">
             <div className="flex items-baseline justify-between gap-4">
               <p className={`font-mono text-[1.85rem] leading-none tracking-[-0.04em] tabular-nums sm:text-[2.5rem] ${booking.status === "cancelled" ? "text-muted-foreground" : ""}`}>
                 {formatDenverTime(booking.startsAt)}
               </p>
-              <Status status={booking.status} />
+              <Status booking={booking} />
             </div>
             {booking.status === "unknown" ? <p className="mt-2 text-sm text-destructive">Needs attention</p> : null}
             <p className="mt-2 text-sm text-muted-foreground">
@@ -138,7 +191,7 @@ function BookingGroup({
             </p>
             <p className="mt-1 text-[15px]">{booking.clubName} · {booking.courtName}</p>
             {booking.activity ? <p className="mt-2 text-sm text-muted-foreground">{booking.activity}</p> : null}
-            {booking.status === "confirmed" ? (
+            {booking.status === "confirmed" && isUpcoming(booking.endsAt) ? (
               <button type="button" onClick={() => onCancel(booking.id)} className="mt-3 cursor-pointer text-[15px] font-medium text-destructive">
                 Cancel
               </button>
@@ -150,7 +203,11 @@ function BookingGroup({
   );
 }
 
-function Status({ status }: { status: string }) {
+function Status({ booking }: { booking: PublicBooking }) {
+  const status = booking.status;
+  if (status === "confirmed" && !isUpcoming(booking.endsAt)) {
+    return <p className="text-sm font-medium text-muted-foreground">Completed</p>;
+  }
   if (status === "confirmed") return <p className="text-sm font-medium text-court">Confirmed</p>;
   if (status === "unknown") return <p className="text-sm font-medium text-destructive">Unknown</p>;
   if (status === "cancelled") return <p className="text-sm text-muted-foreground">Cancelled</p>;

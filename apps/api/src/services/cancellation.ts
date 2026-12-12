@@ -22,6 +22,7 @@ type OwnedBooking = {
   clubId: string;
   externalBookingId: string | null;
   status: string;
+  endsAt: Date;
 };
 
 /**
@@ -69,10 +70,11 @@ export async function cancelSessionBooking(
   db: AppDatabase,
   clubs: CancellationClub[],
   command: { sessionId: string; bookingId: string },
+  options?: { now?: Date },
 ): Promise<BookingHttpResult> {
   if (!UUID.test(command.bookingId)) return notFound();
   return withLock(`cancel:${command.bookingId}`, () =>
-    cancelLocked(db, clubs, command.sessionId, command.bookingId),
+    cancelLocked(db, clubs, command.sessionId, command.bookingId, options?.now ?? new Date()),
   );
 }
 
@@ -81,12 +83,16 @@ async function cancelLocked(
   clubs: CancellationClub[],
   sessionId: string,
   bookingId: string,
+  now: Date,
 ): Promise<BookingHttpResult> {
   const row = await loadOwned(db, sessionId, bookingId);
   if (!row) return notFound();
 
   if (row.status === "cancelled") {
     return { status: 200, body: { booking: await publicBooking(db, row.id) } };
+  }
+  if (row.endsAt.getTime() <= now.getTime()) {
+    return refused(await publicBooking(db, row.id), "This time has already passed.");
   }
   if (row.status === "pending" || row.status === "booking") {
     return refused(await publicBooking(db, row.id), "This reservation is still being created.");
@@ -267,6 +273,7 @@ async function loadOwned(
       clubId: bookings.clubId,
       externalBookingId: bookings.externalBookingId,
       status: bookings.status,
+      endsAt: bookings.endsAt,
     })
     .from(bookings)
     .where(and(eq(bookings.id, bookingId), eq(bookings.sessionId, sessionId)));
