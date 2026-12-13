@@ -1,6 +1,6 @@
 # Court Scheduler
 
-A guest books a tennis or pickleball court without choosing a club or a court. They pick a sport and a day in Denver, see each open time once, and give a name and a US phone number. The app then names the club and court. Bookings for that browser session live under **My bookings**, where they can be cancelled.
+A guest books a tennis or pickleball court without choosing a club or a court. They pick a sport and a day, see each open time once, and give a name and a US phone number. The app then names the club and court. Bookings for that browser session live under **My bookings**, where they can be cancelled.
 
 Two clubs sit behind that one flow: Northside Racquet Club and Riverside Sports Center. Their APIs do not match, so adapters translate both into the same booking model. When the same start and duration is open at both clubs, it appears as one time. The server picks the quieter club, and names the court only after the booking is confirmed.
 
