@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "esbuild --bundle --outfile=./dist/server.js --platform=node --target=node20 ./src/server.ts",
+    "build": "esbuild --bundle --format=cjs --outfile=./dist/server.cjs --platform=node --target=node20 ./src/server.ts",
+    "start": "node dist/server.cjs",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",

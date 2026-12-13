@@ -9,10 +9,11 @@ if (existsSync(".env")) {
 
 const { db } = databaseFromEnv();
 const app = createServer(db);
-const port = 8080;
+const port = Number(process.env.PORT) || 8080;
 
 serve({
   fetch: app.fetch,
+  hostname: "0.0.0.0",
   port,
 });
 
