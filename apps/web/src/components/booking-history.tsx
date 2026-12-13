@@ -53,7 +53,7 @@ export function BookingHistory() {
       <main className="flex min-h-0 flex-1 flex-col">
         <BookingFilters filter={filter} onChange={setFilter} />
         <div className="mt-8 min-h-0 flex-1 contain-paint overflow-y-auto">
-          {bookings.isLoading ? <p className="text-[15px] text-muted-foreground">Loading bookings…</p> : null}
+          {bookings.isLoading ? <LoadingBookings /> : null}
           {bookings.isError ? (
             <p className="text-[15px] text-destructive">Bookings are unavailable.</p>
           ) : null}
@@ -164,6 +164,16 @@ function BookingFilters({
         );
       })}
     </div>
+  );
+}
+
+function LoadingBookings() {
+  return (
+    <ul className="space-y-3" aria-busy="true" aria-label="Loading bookings">
+      {[0, 1, 2].map((row) => (
+        <li key={row} className="h-16 animate-pulse rounded-[10px] bg-border" />
+      ))}
+    </ul>
   );
 }
 

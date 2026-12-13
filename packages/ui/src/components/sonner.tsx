@@ -1,5 +1,7 @@
 "use client";
 
+import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import {
   CircleCheckIcon,
@@ -10,6 +12,13 @@ import {
 } from "lucide-react";
 
 const Toaster = ({ style, ...props }: ToasterProps) => {
+  const { resolvedTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   return (
     <Sonner
       className="toaster group"
@@ -26,13 +35,13 @@ const Toaster = ({ style, ...props }: ToasterProps) => {
         },
       }}
       {...props}
-      theme="dark"
+      theme={mounted && resolvedTheme === "light" ? "light" : "dark"}
       style={
         {
           ...style,
-          "--normal-bg": "#241f1c",
-          "--normal-text": "#f6f3ee",
-          "--normal-border": "#5e574f",
+          "--normal-bg": "var(--popover)",
+          "--normal-text": "var(--popover-foreground)",
+          "--normal-border": "var(--border)",
           "--border-radius": "12px",
         } as React.CSSProperties
       }
@@ -40,4 +49,5 @@ const Toaster = ({ style, ...props }: ToasterProps) => {
   );
 };
 
-export { Toaster, toast } from "sonner";
+export { toast } from "sonner";
+export { Toaster };

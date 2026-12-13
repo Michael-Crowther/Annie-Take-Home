@@ -72,7 +72,7 @@ export function DateStrip({
           aria-label="Earlier days"
           disabled={earlierDisabled}
           onClick={() => move("earlier")}
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-border text-muted-foreground disabled:cursor-not-allowed disabled:opacity-40 sm:size-10"
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-border hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground sm:size-10"
         >
           ‹
         </button>
@@ -104,7 +104,7 @@ export function DateStrip({
           aria-label="Later days"
           disabled={laterDisabled}
           onClick={() => move("later")}
-          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-border text-muted-foreground disabled:cursor-not-allowed disabled:opacity-40 sm:size-10"
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-border hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground sm:size-10"
         >
           ›
         </button>
@@ -138,7 +138,7 @@ function DayPage({
             className={
               isSelected
                 ? "cursor-pointer rounded-[10px] bg-selection py-2 text-selection-foreground"
-                : "cursor-pointer py-2 text-muted-foreground"
+                : "cursor-pointer rounded-[10px] py-2 text-muted-foreground transition-colors hover:bg-border hover:text-foreground focus-visible:bg-border focus-visible:text-foreground"
             }
           >
             <span className="block text-[11px] uppercase tracking-[0.08em]">{weekdayShort(date)}</span>

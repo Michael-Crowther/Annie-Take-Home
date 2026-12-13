@@ -50,31 +50,31 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   --radius: 0.625rem;
-  --background: #121110;
-  --foreground: #f3efe8;
-  --card: #1c1a17;
-  --card-foreground: #f3efe8;
-  --popover: #1c1a17;
-  --popover-foreground: #f3efe8;
-  --primary: #4f7fe0;
+  --background: #f7f4ef;
+  --foreground: #1c1916;
+  --card: #fffdf9;
+  --card-foreground: #1c1916;
+  --popover: #fffdf9;
+  --popover-foreground: #1c1916;
+  --primary: #3d6ec8;
   --primary-foreground: #f7f9fc;
-  --secondary: #24211d;
-  --secondary-foreground: #f3efe8;
-  --muted: #2a2622;
-  --muted-foreground: #a39a90;
-  --accent: #2a2622;
-  --accent-foreground: #f3efe8;
-  --destructive: #e08b7a;
-  --border: #34302b;
-  --input: #3a352f;
-  --ring: #4f7fe0;
-  --court: #7dcea0;
-  --selection: #3a4558;
-  --selection-foreground: #f2f4f8;
-  --sidebar: #121110;
-  --sidebar-foreground: #f3efe8;
+  --secondary: #efeae3;
+  --secondary-foreground: #1c1916;
+  --muted: #efeae3;
+  --muted-foreground: #6d645c;
+  --accent: #efeae3;
+  --accent-foreground: #1c1916;
+  --destructive: #b42318;
+  --border: #e4ddd4;
+  --input: #e4ddd4;
+  --ring: #3d6ec8;
+  --court: #1f7a4d;
+  --selection: #c5ccd6;
+  --selection-foreground: #1c1916;
+  --sidebar: #f7f4ef;
+  --sidebar-foreground: #1c1916;
 }
 
 @layer base {
@@ -93,22 +93,26 @@
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
-  background: #241f1c;
-  color: #f6f3ee;
-  border-color: #5e574f;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-color: var(--border);
+  box-shadow: 0 16px 40px rgba(28, 25, 22, 0.12);
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-title] {
-  color: #f6f3ee;
+  color: var(--popover-foreground);
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-description] {
-  color: #d5cdc2;
+  color: var(--muted-foreground);
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
-  color: #7dcea0;
+  color: var(--court);
+}
+
+.dark [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
 
 .dark {

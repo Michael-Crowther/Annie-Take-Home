@@ -2,7 +2,6 @@ import "@annie/ui/globals.css";
 
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Toaster } from "@annie/ui/components/sonner";
 import { Providers } from "@/components/providers";
 
 const geistSans = Geist({
@@ -26,12 +25,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full">
+    <html lang="en" className="dark h-full" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} h-full bg-background text-foreground antialiased`}
       >
         <Providers>{children}</Providers>
-        <Toaster position="bottom-right" offset={24} />
       </body>
     </html>
   );
